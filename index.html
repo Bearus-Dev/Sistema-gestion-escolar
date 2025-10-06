@@ -1,0 +1,401 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Sistema Delfines - Escuela de Natación</title>
+    
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    
+    <!-- Chart.js para gráficos -->
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    
+    <!-- Supabase -->
+    <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+    
+    <!-- Configuración de Tailwind personalizada -->
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    colors: {
+                        'delfin-blue': {
+                            50: '#eff6ff',
+                            500: '#3b82f6',
+                            600: '#2563eb',
+                            700: '#1d4ed8'
+                        }
+                    }
+                }
+            }
+        }
+    </script>
+    
+    <!-- Estilos personalizados -->
+    <style>
+        .fade-in {
+            animation: fadeIn 0.5s ease-in;
+        }
+        
+        @keyframes fadeIn {
+            from { opacity: 0; transform: translateY(20px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+        
+        .hover-scale:hover {
+            transform: scale(1.05);
+            transition: transform 0.2s ease-in-out;
+        }
+        
+        /* Scrollbar personalizado */
+        ::-webkit-scrollbar {
+            width: 8px;
+        }
+        
+        ::-webkit-scrollbar-track {
+            background: #f1f5f9;
+        }
+        
+        ::-webkit-scrollbar-thumb {
+            background: #cbd5e1;
+            border-radius: 4px;
+        }
+        
+        ::-webkit-scrollbar-thumb:hover {
+            background: #94a3b8;
+        }
+        
+        /* Estilos para controlar gráficos */
+        .chart-container {
+            position: relative;
+            height: 300px !important;
+            max-height: 300px !important;
+            width: 100%;
+            overflow: hidden;
+        }
+        
+        .chart-container canvas {
+            max-height: 300px !important;
+            height: 300px !important;
+            width: 100% !important;
+        }
+        
+        .chart-small {
+            height: 200px !important;
+            max-height: 200px !important;
+        }
+        
+        .chart-small canvas {
+            max-height: 200px !important;
+            height: 200px !important;
+            width: 100% !important;
+        }
+        
+        /* Evitar que los gráficos se expandan */
+        #main-content canvas {
+            max-height: 300px !important;
+        }
+        
+        #main-content .chart-small canvas {
+            max-height: 200px !important;
+        }
+        
+        /* Asegurar que los contenedores padre respeten las dimensiones */
+        .bg-white.rounded-lg.shadow-md.p-6:has(.chart-container) {
+            overflow: hidden;
+        }
+        
+        /* Fallback para navegadores que no soportan :has() */
+        .chart-parent {
+            overflow: hidden;
+        }
+        
+        /* Estilos para el sistema de alertas */
+        .alerts-panel-open {
+            opacity: 1 !important;
+            transform: scale(1) !important;
+            pointer-events: auto !important;
+        }
+        
+        .alert-item {
+            transition: all 0.3s ease;
+        }
+        
+        .alert-item:hover {
+            background-color: #f8fafc;
+        }
+        
+        .alert-success {
+            border-left: 4px solid #10b981;
+        }
+        
+        .alert-error {
+            border-left: 4px solid #ef4444;
+        }
+        
+        .alert-warning {
+            border-left: 4px solid #f59e0b;
+        }
+        
+        .alert-info {
+            border-left: 4px solid #3b82f6;
+        }
+        
+        .alert-fade-in {
+            animation: alertFadeIn 0.3s ease-out;
+        }
+        
+        @keyframes alertFadeIn {
+            from {
+                opacity: 0;
+                transform: translateY(-10px);
+            }
+            to {
+                opacity: 1;
+                transform: translateY(0);
+            }
+        }
+        
+        .badge-pulse {
+            animation: badgePulse 2s infinite;
+        }
+        
+        @keyframes badgePulse {
+            0%, 100% {
+                transform: scale(1);
+            }
+            50% {
+                transform: scale(1.1);
+            }
+        }
+    </style>
+</head>
+<body class="bg-gray-50 min-h-screen">
+    <!-- Header Principal -->
+    <header class="bg-white shadow-sm border-b border-gray-200">
+        <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+            <div class="flex justify-between items-center h-16">
+                <!-- Logo y título -->
+                <div class="flex items-center">
+                    <div class="flex-shrink-0 flex items-center">
+                        <div class="w-10 h-10 bg-gradient-to-r from-blue-500 to-green-500 rounded-full flex items-center justify-center">
+                            <span class="text-white font-bold text-lg">🏊‍♂️</span>
+                        </div>
+                        <div class="ml-3">
+                            <h1 class="text-xl font-bold text-gray-900">Escuela Delfines</h1>
+                            <p class="text-xs text-gray-500">Sistema de Gestión Integral</p>
+                        </div>
+                    </div>
+                </div>
+                
+                <!-- Búsqueda global -->
+                <div class="flex-1 max-w-lg mx-8">
+                    <div class="relative">
+                        <div class="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none">
+                            <svg class="h-5 w-5 text-gray-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z"></path>
+                            </svg>
+                        </div>
+                        <input id="globalSearch" type="text" 
+                               class="block w-full pl-10 pr-3 py-2 border border-gray-300 rounded-lg bg-gray-50 focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-blue-500 focus:bg-white sm:text-sm" 
+                               placeholder="Buscar en el sistema...">
+                    </div>
+                </div>
+                
+                <!-- Usuario y notificaciones -->
+                <div class="flex items-center space-x-4">
+                    <!-- Sistema de Alertas -->
+                    <div class="relative">
+                        <button id="alertsButton" onclick="window.sistemaApp.toggleAlertsPanel()" 
+                                class="p-2 text-gray-400 hover:text-gray-600 relative transition-colors">
+                            <svg class="h-6 w-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 17h5l-5 5-5-5h5zM3.055 11H5a2 2 0 012 2v1a2 2 0 002 2 2 2 0 012-2v-1a2 2 0 012-2h1.945M12 6v8m-4-4h8"></path>
+                            </svg>
+                            <span id="alertsBadge" class="absolute -top-1 -right-1 block h-5 w-5 bg-red-500 rounded-full text-white text-xs flex items-center justify-center font-bold opacity-0 transition-opacity">0</span>
+                        </button>
+                        
+                        <!-- Panel de Alertas -->
+                        <div id="alertsPanel" class="absolute right-0 mt-2 w-96 bg-white rounded-lg shadow-lg border border-gray-200 z-50 opacity-0 transform scale-95 transition-all duration-200 pointer-events-none">
+                            <div class="p-4 border-b border-gray-200">
+                                <div class="flex items-center justify-between">
+                                    <h3 class="text-lg font-semibold text-gray-900 flex items-center">
+                                        <svg class="w-5 h-5 text-blue-500 mr-2" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 16h-1v-4h-1m1-4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z"></path>
+                                        </svg>
+                                        Alertas del Sistema
+                                    </h3>
+                                    <button onclick="window.sistemaApp.clearAllAlerts()" 
+                                            class="text-sm text-blue-600 hover:text-blue-800 transition-colors">
+                                        Limpiar todo
+                                    </button>
+                                </div>
+                            </div>
+                            
+                            <div id="alertsList" class="max-h-96 overflow-y-auto">
+                                <div class="p-4 text-center text-gray-500">
+                                    <svg class="w-8 h-8 mx-auto mb-2 text-gray-300" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z"></path>
+                                    </svg>
+                                    <p class="text-sm">No hay alertas pendientes</p>
+                                </div>
+                            </div>
+                            
+                            <div class="p-3 border-t border-gray-200 bg-gray-50 rounded-b-lg">
+                                <div class="flex items-center justify-between text-xs text-gray-500">
+                                    <span>Estado del sistema: <span id="systemStatus" class="text-green-600 font-medium">Operativo</span></span>
+                                    <span id="lastUpdate">Actualizado hace un momento</span>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                    
+                    <div class="flex items-center space-x-2">
+                        <div class="h-8 w-8 bg-blue-500 rounded-full flex items-center justify-center">
+                            <span class="text-white font-medium text-sm">AD</span>
+                        </div>
+                        <span class="text-sm font-medium text-gray-700">Administrador</span>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </header>
+
+    <!-- Navegación Principal -->
+    <nav class="bg-white shadow-sm border-b border-gray-200">
+        <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+            <div class="flex space-x-8">
+                <!-- Dashboard -->
+                <a href="#" data-module="dashboard" 
+                   class="border-b-2 border-blue-500 text-blue-600 bg-blue-50 font-semibold py-4 px-1 text-sm whitespace-nowrap hover:text-blue-800 transition-colors flex items-center">
+                    <svg class="w-4 h-4 mr-2" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 19v-6a2 2 0 00-2-2H5a2 2 0 00-2 2v6a2 2 0 002 2h2a2 2 0 002-2zm0 0V9a2 2 0 012-2h2a2 2 0 012 2v10m-6 0a2 2 0 002 2h2a2 2 0 002-2m0 0V5a2 2 0 012-2h2a2 2 0 012 2v14a2 2 0 01-2 2h-2a2 2 0 01-2-2z"></path>
+                    </svg>
+                    Dashboard
+                </a>
+                
+                <!-- Estudiantes -->
+                <a href="#" data-module="estudiantes" 
+                   class="border-transparent text-gray-500 hover:text-gray-700 hover:border-gray-300 font-medium py-4 px-1 border-b-2 text-sm whitespace-nowrap transition-colors flex items-center">
+                    <svg class="w-4 h-4 mr-2" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 4.354a4 4 0 110 5.292M15 21H3v-1a6 6 0 0112 0v1zm0 0h6v-1a6 6 0 00-9-5.197m13.5 0A2.5 2.5 0 0021 14.5h1.5a2.5 2.5 0 00-2.4-2.45z"></path>
+                    </svg>
+                    Estudiantes
+                </a>
+                
+                <!-- Instructores -->
+                <a href="#" data-module="instructores" 
+                   class="border-transparent text-gray-500 hover:text-gray-700 hover:border-gray-300 font-medium py-4 px-1 border-b-2 text-sm whitespace-nowrap transition-colors flex items-center">
+                    <svg class="w-4 h-4 mr-2" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M17 20h5v-2a3 3 0 00-5.356-1.857M17 20H7m10 0v-2c0-.656-.126-1.283-.356-1.857M7 20H2v-2a3 3 0 015.356-1.857M7 20v-2c0-.656.126-1.283.356-1.857m0 0a5.002 5.002 0 019.288 0M15 7a3 3 0 11-6 0 3 3 0 016 0zm6 3a2 2 0 11-4 0 2 2 0 014 0zM7 10a2 2 0 11-4 0 2 2 0 014 0z"></path>
+                    </svg>
+                    Instructores
+                </a>
+                
+                <!-- Cursos -->
+                <a href="#" data-module="cursos" 
+                   class="border-transparent text-gray-500 hover:text-gray-700 hover:border-gray-300 font-medium py-4 px-1 border-b-2 text-sm whitespace-nowrap transition-colors flex items-center">
+                    <svg class="w-4 h-4 mr-2" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 6.253v13m0-13C10.832 5.477 9.246 5 7.5 5S4.168 5.477 3 6.253v13C4.168 18.477 5.754 18 7.5 18s3.332.477 4.5 1.253m0-13C13.168 5.477 14.754 5 16.5 5c1.746 0 3.332.477 4.5 1.253v13C19.832 18.477 18.246 18 16.5 18c-1.746 0-3.332.477-4.5 1.253"></path>
+                    </svg>
+                    Cursos
+                </a>
+                
+                <!-- Inscripciones -->
+                <a href="#" data-module="inscripciones" 
+                   class="border-transparent text-gray-500 hover:text-gray-700 hover:border-gray-300 font-medium py-4 px-1 border-b-2 text-sm whitespace-nowrap transition-colors flex items-center">
+                    <svg class="w-4 h-4 mr-2" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"></path>
+                    </svg>
+                    Inscripciones
+                </a>
+                
+                <!-- Pagos -->
+                <a href="#" data-module="pagos" 
+                   class="border-transparent text-gray-500 hover:text-gray-700 hover:border-gray-300 font-medium py-4 px-1 border-b-2 text-sm whitespace-nowrap transition-colors flex items-center">
+                    <svg class="w-4 h-4 mr-2" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 8c-1.657 0-3 .895-3 2s1.343 2 3 2 3 .895 3 2-1.343 2-3 2m0-8c1.11 0 2.08.402 2.599 1M12 8V7m0 1v8m0 0v1m0-1c-1.11 0-2.08-.402-2.599-1M21 12a9 9 0 11-18 0 9 9 0 0118 0z"></path>
+                    </svg>
+                    Pagos
+                </a>
+                
+                <!-- Instalaciones -->
+                <a href="#" data-module="instalaciones" 
+                   class="border-transparent text-gray-500 hover:text-gray-700 hover:border-gray-300 font-medium py-4 px-1 border-b-2 text-sm whitespace-nowrap transition-colors flex items-center">
+                    <svg class="w-4 h-4 mr-2" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 21V5a2 2 0 00-2-2H7a2 2 0 00-2 2v16m14 0h2m-2 0h-5m-9 0H3m2 0h5M9 7h1m-1 4h1m4-4h1m-1 4h1m-5 10v-5a1 1 0 011-1h2a1 1 0 011 1v5m-4 0h4"></path>
+                    </svg>
+                    Instalaciones
+                </a>
+                
+                <!-- Reportes -->
+                <a href="#" data-module="reportes" 
+                   class="border-transparent text-gray-500 hover:text-gray-700 hover:border-gray-300 font-medium py-4 px-1 border-b-2 text-sm whitespace-nowrap transition-colors flex items-center">
+                    <svg class="w-4 h-4 mr-2" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 17v-2m3 2v-4m3 4v-6m2 10H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"></path>
+                    </svg>
+                    Reportes
+                </a>
+            </div>
+        </div>
+    </nav>
+
+    <!-- Contenido Principal -->
+    <main id="main-content" class="max-w-7xl mx-auto py-6 px-4 sm:px-6 lg:px-8 fade-in">
+        <!-- El contenido se cargará dinámicamente aquí -->
+        <div class="flex items-center justify-center min-h-96">
+            <div class="text-center">
+                <div class="animate-spin rounded-full h-16 w-16 border-b-2 border-blue-600 mx-auto mb-4"></div>
+                <p class="text-gray-600">Iniciando Sistema Delfines...</p>
+            </div>
+        </div>
+    </main>
+
+    <!-- Footer -->
+    <footer class="bg-white border-t border-gray-200 mt-12">
+        <div class="max-w-7xl mx-auto py-6 px-4 sm:px-6 lg:px-8">
+            <div class="flex justify-between items-center">
+                <div class="flex items-center space-x-4">
+                    <p class="text-sm text-gray-500">© 2024 Escuela de Natación Delfines. Todos los derechos reservados.</p>
+                </div>
+                <div class="flex items-center space-x-4">
+                    <span class="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium bg-green-100 text-green-800">
+                        <span class="w-2 h-2 bg-green-400 rounded-full mr-1"></span>
+                        Sistema Operativo
+                    </span>
+                    <p class="text-xs text-gray-400">Versión 1.0.0</p>
+                </div>
+            </div>
+        </div>
+    </footer>
+
+    <!-- Scripts del Sistema en orden correcto -->
+    <script src="js/supabase-config.js"></script>
+    <script src="js/database-manager.js"></script>
+    <script src="js/form-manager.js"></script>
+    <script src="js/dashboard.js"></script>
+    <script src="js/main.js"></script>
+    
+    <script>
+        // Configuración global de errores
+        window.addEventListener('error', (e) => {
+            console.error('Error global:', e.error)
+        })
+        
+        window.addEventListener('unhandledrejection', (e) => {
+            console.error('Promise rechazada:', e.reason)
+        })
+    </script>
+
+    <!-- Mensaje de compatibilidad para navegadores antiguos -->
+    <noscript>
+        <div style="position: fixed; top: 0; left: 0; width: 100%; height: 100%; background: rgba(0,0,0,0.8); display: flex; align-items: center; justify-content: center; z-index: 9999;">
+            <div style="background: white; padding: 2rem; border-radius: 8px; text-align: center; max-width: 400px;">
+                <h2 style="color: #dc2626; margin-bottom: 1rem;">JavaScript Requerido</h2>
+                <p style="color: #374151; margin-bottom: 1rem;">Este sistema requiere JavaScript habilitado para funcionar correctamente.</p>
+                <p style="color: #6b7280; font-size: 0.875rem;">Por favor, habilita JavaScript en tu navegador y recarga la página.</p>
+            </div>
+        </div>
+    </noscript>
+</body>
+</html>
